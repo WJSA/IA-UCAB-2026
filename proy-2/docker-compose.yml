@@ -1,0 +1,34 @@
+services:
+  servidor:
+    image: lrprll/connect6-server:latest
+    platform: linux/arm64   # la imagen solo existe para arm64; en amd64 corre emulada
+    ports:
+      - "8080:8080"
+    networks:
+      - game-network
+
+  ia-random:
+    image: lrprll/ia-aleatoria:latest
+    restart: always
+    environment:
+      - SERVER_ADDR=servidor:50051
+      - TEAM_NAME=IA_Aleatoria
+    depends_on:
+      - servidor
+    networks:
+      - game-network
+
+  mi-ia:
+    build: .
+    restart: always
+    environment:
+      - SERVER_ADDR=servidor:50051
+      - TEAM_NAME=William Serrano y Eduardo Rojas
+    depends_on:
+      - servidor
+    networks:
+      - game-network
+
+networks:
+  game-network:
+    driver: bridge

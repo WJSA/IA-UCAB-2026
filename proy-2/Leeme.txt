@@ -1,0 +1,94 @@
+===========================================================================
+ Agente de juego inteligente para Connect6
+ Autores: William Serrano y Eduardo Rojas
+ Universidad Catolica Andres Bello - Inteligencia Artificial: Aprendizaje
+ Automatico
+===========================================================================
+
+QUE ES
+------
+Un agente en Python que juega Connect6 en la plataforma "Connect6 Arena"
+(comunicacion por gRPC). El algoritmo principal es Monte Carlo Tree Search
+(MCTS) con politica de seleccion UCB1. En la parte de simulacion (playout),
+las jugadas NO son al azar: las recomienda una red neuronal profunda pequena,
+entrenada por aprendizaje por refuerzo (self-play). Ademas usa estrategias
+propias de Connect6 (aperturas, y deteccion de ganar/bloquear en una jugada).
+
+COMPONENTES (archivos)
+----------------------
+  board.py       Tablero 19x19 (NumPy): legalidad, deteccion de 6-en-linea,
+                 candidatas (poda de vecindario) y planos de entrada de la red.
+  heuristics.py  Estrategias propias: aperturas, ganar/bloquear, puntaje de
+                 amenazas. Contrato con la red: candidatas() y politica().
+  mcts.py        MCTS: Seleccion (UCB1) -> Expansion -> Simulacion (guiada por
+                 la red) -> Retropropagacion. Descompone el turno de 2 fichas
+                 en 2 decisiones de 1 ficha. Corte por tiempo (~8.5 s).
+  net.py         Red neuronal (CNN pequena): politica sobre las 361 casillas.
+                 Carga los pesos net_weights.pt. Degrada a heuristica si falta.
+  train.py       Entrenamiento por refuerzo (self-play, REINFORCE). Genera
+                 net_weights.pt.
+  agent.py       Cliente gRPC: registro, bucle de juego, reconexion. Valida la
+                 legalidad de cada jugada antes de enviarla.
+  test_board.py  Pruebas unitarias (pytest): victoria, legalidad, candidatas.
+  net_weights.pt Pesos de la red ya entrenada (el agente los carga al arrancar).
+  proto/connect6.proto   Contrato gRPC de la plataforma.
+  Dockerfile, docker-compose.yml, requirements.txt   Empaquetado y ejecucion.
+
+COMO EJECUTAR (con Docker, recomendado)
+---------------------------------------
+Requisitos: Docker y Docker Compose.
+
+  1) Desde esta carpeta:
+         docker compose up --build
+
+     Esto levanta tres servicios: el servidor de la arena, un oponente de
+     prueba (IA aleatoria) y nuestro agente (mi-ia).
+
+  2) Abrir el tablero en el navegador:
+         http://localhost:8080
+
+  3) En el lobby, elegir el modo segun con quien juega el agente:
+       - "Humano vs Humano": enfrenta a nuestro agente contra el otro agente
+         externo (por ejemplo la IA aleatoria de prueba). Ambos agentes que se
+         conectan por gRPC aparecen como jugadores externos.
+       - "Humano vs IA": nuestro agente contra un bot interno del servidor.
+     Luego pulsar "Iniciar Partida".
+
+  4) Ver los logs del agente:
+         docker compose logs -f mi-ia
+
+  Para detener todo:
+         docker compose down
+
+NOTA (Windows / Mac Intel): la imagen del servidor de la arena esta publicada
+solo para arm64. En un PC amd64 se corre bajo emulacion; por eso el
+docker-compose.yml fija  platform: linux/arm64  en el servicio "servidor".
+
+ENTRENAR LA RED (opcional)
+--------------------------
+Los pesos ya vienen entrenados en net_weights.pt. Para reentrenar/mejorar:
+
+     docker compose run --rm mi-ia python train.py --games 40 --iters 6
+
+Se puede ajustar --games e --iters (mas partidas -> mejor politica, mas tiempo).
+El archivo net_weights.pt resultante se carga automaticamente al jugar.
+
+CORRER LAS PRUEBAS
+------------------
+     docker compose run --rm mi-ia python -m pytest -q
+  (o localmente, con numpy instalado:  python -m pytest -q)
+
+CONFIGURACION
+-------------
+  TEAM_NAME       Nombre del equipo (docker-compose.yml, servicio mi-ia).
+  SERVER_ADDR     Direccion del servidor gRPC (por defecto servidor:50051).
+  MCTS_DEADLINE   Segundos de busqueda por jugada (por defecto 8.5; el limite
+                  del servidor es 10 s).
+
+DETALLES TECNICOS DEL CONTRATO
+------------------------------
+  - Coordenadas: el tablero llega como board[x].cells[y] => Point.x = fila,
+    Point.y = columna.
+  - PlayerColor: 0 vacio (UNKNOWN), 1 negras (BLACK), 2 blancas (WHITE).
+  - stones_required: 1 en la primera jugada de negras, 2 en las demas.
+===========================================================================

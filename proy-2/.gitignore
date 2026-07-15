@@ -1,0 +1,10 @@
+connect6_pb2.py
+connect6_pb2_grpc.py
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+*.pth
+*.onnx
